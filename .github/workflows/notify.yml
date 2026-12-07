@@ -2,16 +2,19 @@ name: Gunners Discord Notifier
 
 on:
   schedule:
-    - cron: '*/30 * * * *' # 30분마다 자동 실행
+    - cron: '*/30 * * * *' # 30분마다 (GitHub 가 예약 실행을 건너뛰어 실제로는 하루 몇 회 수준)
   workflow_dispatch: # 수동 실행 기능 제공
 
 concurrency:
   group: notifier
-  cancel-in-progress: true
+  # 진행 중인 실행을 취소하지 않는다. 알림을 보낸 뒤 상태를 저장하기 전에 취소되면 다음 실행이 같은 기사를 다시 보낸다.
+  cancel-in-progress: false
 
 permissions:
-  contents: write # last_processed_ids.json 변경사항을 push하기 위해 쓰기 권한 허용
+  contents: write # state 브랜치에 처리 상태를 push 하기 위한 쓰기 권한
 
+# 처리 상태(data/last_processed_ids.json)는 main 이 아니라 state 브랜치에 저장한다.
+# main 에 push 하면 매번 GitHub Pages(main /docs) 빌드가 돌고, main 히스토리에 상태 커밋이 쌓여 로컬 클론이 뒤처진다.
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -19,9 +22,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          # 변경 사항을 커밋하고 푸시하기 위해 전체 git history를 유지하거나 write 권한 세팅
-          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Load state from state branch
+        run: |
+          if git fetch --depth=1 origin state; then
+            git show FETCH_HEAD:last_processed_ids.json > data/last_processed_ids.json
+            echo "state 브랜치에서 상태를 불러왔습니다."
+          else
+            echo "state 브랜치가 없어 main 의 data/last_processed_ids.json 으로 시작합니다."
+          fi
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
@@ -43,16 +52,27 @@ jobs:
           RSS_FEEDS: ${{ secrets.RSS_FEEDS }}
         run: pnpm start
 
-      - name: Commit and Push state changes
+      - name: Save state to state branch
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          
-          # last_processed_ids.json 변경사항이 있는지 확인
-          if git diff --quiet data/last_processed_ids.json; then
+
+          cp data/last_processed_ids.json "$RUNNER_TEMP/state.json"
+          if git fetch --depth=1 origin state; then
+            git worktree add --detach "$RUNNER_TEMP/state" FETCH_HEAD
+          else
+            # 첫 실행: 상태 파일 하나만 담은 orphan 브랜치를 만든다
+            git worktree add --detach "$RUNNER_TEMP/state"
+            git -C "$RUNNER_TEMP/state" checkout --orphan state
+            git -C "$RUNNER_TEMP/state" rm -rfq .
+          fi
+
+          cd "$RUNNER_TEMP/state"
+          cp "$RUNNER_TEMP/state.json" last_processed_ids.json
+          git add last_processed_ids.json
+          if git diff --cached --quiet; then
             echo "변경 사항 없음. 커밋을 스킵합니다."
           else
-            git add data/last_processed_ids.json
-            git commit -m "chore: update processed ids state [skip ci]"
-            git push origin HEAD:${{ github.ref }}
+            git commit -qm "chore: update processed ids state"
+            git push origin HEAD:refs/heads/state
           fi
