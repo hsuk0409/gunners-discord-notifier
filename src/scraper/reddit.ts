@@ -1,7 +1,7 @@
 import axios from 'axios';
 import Parser from 'rss-parser';
-import { NewsItem } from '../types.js';
-import { TRUSTED_KEYWORDS, AUTHOR_DISPLAY_NAMES } from '../trustedSources.js';
+import { FetchResult, NewsItem } from '../types.js';
+import { TRUSTED_KEYWORDS, findTrustedJournalist } from '../trustedSources.js';
 
 const parser = new Parser();
 
@@ -18,28 +18,15 @@ export function parseAuthorFromTitle(title: string): string {
     }
   }
 
-  const lowerTitle = title.toLowerCase();
-  for (const keyword of TRUSTED_KEYWORDS) {
-    if (lowerTitle.includes(keyword)) {
-      return AUTHOR_DISPLAY_NAMES[keyword];
-    }
-  }
-
-  return 'r/Gunners';
+  return findTrustedJournalist(title) ?? 'r/Gunners';
 }
 
 /**
- * r/Gunners 글이 수집 대상(공신력 있는 소식)인지 검사합니다.
+ * r/Gunners 글이 수집 대상인지 검사합니다. 제목에 신뢰 기자 이름이 있어야 통과합니다.
+ * (플레어·매체 이름만으로는 통과시키지 않습니다 — 기자 단위 엄격 필터)
  */
-export function isTrustedPost(title: string, flairText: string): boolean {
-  const lowerTitle = title.toLowerCase();
-  const lowerFlair = (flairText || '').toLowerCase();
-
-  const trustedFlairs = ['official', 'tier 1', 'tier 2', 'news', 'reliable', 'exclusive'];
-  const hasTrustedFlair = trustedFlairs.some(flair => lowerFlair.includes(flair));
-  const hasTrustedKeyword = TRUSTED_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
-
-  return hasTrustedFlair || hasTrustedKeyword;
+export function isTrustedPost(title: string): boolean {
+  return findTrustedJournalist(title) !== undefined;
 }
 
 /**
@@ -85,7 +72,7 @@ function extractOriginalUrl(content: string, redditFallbackUrl: string): string 
  * Reddit r/Gunners RSS 피드를 가져와 공신력 있는 소식들을 필터링해 반환합니다.
  * (API 403 및 429 차단을 우회하기 위해 RSS 포맷을 활용하며 브라우저 헤더를 입혀 호출합니다.)
  */
-export async function fetchRedditNews(): Promise<NewsItem[]> {
+export async function fetchRedditNews(): Promise<FetchResult> {
   const rssUrl = 'https://www.reddit.com/r/Gunners/new/.rss';
   
   try {
@@ -111,13 +98,9 @@ export async function fetchRedditNews(): Promise<NewsItem[]> {
     for (const item of items) {
       if (!item.title || !item.link) continue;
 
-      // RSS 상 카테고리나 Flair 텍스트 등 추가 정보를 파싱 (Reddit RSS는 보통 category 태그가 제공됨)
-      // item.categories 또는 item.content 등을 참고하여 신뢰성 체크
-      // RSS 피드 항목은 flair 정보가 직접 노출되지 않을 수 있으므로 제목 키워드 필터링 위주로 검사
+      // 제목에 신뢰 기자 이름이 있는 글만 통과
       const title = item.title;
-      
-      // 제목 자체나 본문에 신뢰 키워드가 들어가 있는 글인지 판별
-      if (!isTrustedPost(title, '')) {
+      if (!isTrustedPost(title)) {
         continue;
       }
 
@@ -136,9 +119,10 @@ export async function fetchRedditNews(): Promise<NewsItem[]> {
       });
     }
 
-    return newsItems;
+    return { items: newsItems, sources: 1, failures: [] };
   } catch (error: any) {
-    console.error('Reddit RSS 스크랩 실패:', error.message);
-    return [];
+    const message = `Reddit RSS 스크랩 실패: ${error.message}`;
+    console.error(message);
+    return { items: [], sources: 1, failures: [message] };
   }
 }

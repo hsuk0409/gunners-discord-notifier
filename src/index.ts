@@ -83,20 +83,28 @@ async function main() {
 
   // 2. Reddit 및 RSS 병렬 수집
   console.log('데이터 수집 중 (Reddit & RSS)...');
-  const [redditNews, rssNews] = await Promise.all([
+  const results = await Promise.all([
     fetchRedditNews(),
     fetchRssNews()
   ]);
 
+  // 2-1. 실패한 소스는 Actions 화면에 경고로 드러냄 (실패를 삼키면 실행이 늘 success 로 보임)
+  const failures = results.flatMap(r => r.failures);
+  for (const failure of failures) {
+    console.log(`::warning title=수집 실패::${failure}`);
+  }
+  const totalSources = results.reduce((sum, r) => sum + r.sources, 0);
+  const allSourcesFailed = failures.length >= totalSources;
+
   // 3. 수집 데이터 병합 및 정렬
-  const rawAllNews = [...redditNews, ...rssNews];
+  const rawAllNews = results.flatMap(r => r.items);
 
   // 오래된 소식부터 디스코드에 쌓이도록 타임스탬프 기준 오름차순 정렬
   const allNews = rawAllNews.sort((a, b) =>
     new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   );
 
-  console.log(`총 ${allNews.length}개의 소식이 수집되었습니다. 필터링 시작...`);
+  console.log(`신뢰 기자 소식 ${allNews.length}개 수집 (실패 소스 ${failures.length}/${totalSources}). 중복 필터링 시작...`);
 
   // 4. 중복 필터링 및 디스코드 전송
   const newEntries: ProcessedEntry[] = [...processedEntries];
@@ -137,6 +145,11 @@ async function main() {
     console.log('새로 전송할 소식이 없습니다.');
   }
   saveProcessedEntries(newEntries);
+
+  if (allSourcesFailed) {
+    console.error(`모든 수집 소스(${totalSources}개)가 실패했습니다. 실행을 실패로 표시합니다.`);
+    process.exit(1);
+  }
 
   console.log('알림 프로세스 완료.');
 }

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import Parser from 'rss-parser';
-import { NewsItem } from '../types.js';
+import { FetchResult, NewsItem } from '../types.js';
+import { findTrustedJournalist } from '../trustedSources.js';
 
 interface FeedConfig {
   url: string;
@@ -52,11 +53,21 @@ export function getFeedConfigs(): FeedConfig[] {
 }
 
 /**
- * 등록된 RSS 피드들로부터 최신 소식들을 긁어옵니다.
+ * RSS 아이템의 바이라인(dc:creator 또는 author)에 신뢰 기자가 있으면 표시용 이름을 반환합니다.
+ * 바이라인이 없는 피드(BBC 등)의 글은 통과하지 못합니다 — 기자 단위 엄격 필터.
+ * 예: 'football.london@trinitymirror.com (John Cross)' → 'John Cross'
  */
-export async function fetchRssNews(): Promise<NewsItem[]> {
+export function trustedBylineOf(item: { creator?: string; author?: string }): string | undefined {
+  return findTrustedJournalist(item.creator) ?? findTrustedJournalist(item.author);
+}
+
+/**
+ * 등록된 RSS 피드들로부터 신뢰 기자가 쓴 최신 소식만 긁어옵니다.
+ */
+export async function fetchRssNews(): Promise<FetchResult> {
   const configs = getFeedConfigs();
   const newsItems: NewsItem[] = [];
+  const failures: string[] = [];
 
   for (const config of configs) {
     try {
@@ -72,8 +83,9 @@ export async function fetchRssNews(): Promise<NewsItem[]> {
       for (const item of items) {
         if (!item.link || !item.title) continue;
 
-        // RSS 아이템에 author/creator 필드가 있으면 사용하고 없으면 기본 지정자 사용
-        const author = item.creator || item.author || config.defaultAuthor;
+        // 바이라인에 신뢰 기자가 없으면 건너뜀
+        const author = trustedBylineOf(item);
+        if (!author) continue;
         
         // 날짜 파싱
         let timestamp = new Date().toISOString();
@@ -93,10 +105,12 @@ export async function fetchRssNews(): Promise<NewsItem[]> {
         });
       }
     } catch (error: any) {
-      console.error(`RSS 피드 스크랩 실패 (${config.url}):`, error.message);
       // 일부 피드 장해 시 전체 루프가 뻗지 않도록 개별 예외 우회 처리
+      const message = `RSS 피드 스크랩 실패 (${config.defaultAuthor}): ${error.message}`;
+      console.error(message);
+      failures.push(message);
     }
   }
 
-  return newsItems;
+  return { items: newsItems, sources: configs.length, failures };
 }

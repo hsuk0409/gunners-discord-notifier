@@ -23,9 +23,9 @@ describe('Reddit Scraper Parser Helpers', () => {
       expect(parseAuthorFromTitle(title)).toBe('Chris Wheatley');
     });
 
-    it('BBC Sport 키워드도 맵핑된 이름을 반환해야 합니다', () => {
+    it('매체 이름(BBC Sport)만 있고 기자 이름이 없으면 r/Gunners를 반환해야 합니다', () => {
       const title = 'Arsenal target agrees to move, BBC Sport reports';
-      expect(parseAuthorFromTitle(title)).toBe('BBC Sport');
+      expect(parseAuthorFromTitle(title)).toBe('r/Gunners');
     });
 
     it('"volley"처럼 James Olley 키워드와 겹치는 일반 단어는 오탐되지 않아야 합니다', () => {
@@ -35,28 +35,27 @@ describe('Reddit Scraper Parser Helpers', () => {
   });
 
   describe('isTrustedPost', () => {
-    it('공신력 신뢰 Flair가 붙어있는 글은 참(true)을 반환해야 합니다', () => {
-      const title = 'Some random discussion';
-      const flair = 'Tier 1';
-      expect(isTrustedPost(title, flair)).toBe(true);
+    it('매체 이름만 있는 글은 거짓(false)을 반환해야 합니다 (기자 단위 엄격 필터)', () => {
+      expect(isTrustedPost('[The Athletic] Arsenal player ratings vs Spurs')).toBe(false);
     });
 
-    it('Flair는 없지만 제목에 신뢰 기자 키워드가 포함된 글은 참(true)을 반환해야 합니다', () => {
+    it('"times"처럼 일반 단어와 겹치는 매체 이름으로 오탐되지 않아야 합니다', () => {
+      expect(isTrustedPost('Saka has scored three times in his last four games')).toBe(false);
+    });
+
+    it('제목에 신뢰 기자 키워드가 포함된 글은 참(true)을 반환해야 합니다', () => {
       const title = 'David Ornstein reporting updates on Arsenal transfers';
-      const flair = '';
-      expect(isTrustedPost(title, flair)).toBe(true);
+      expect(isTrustedPost(title)).toBe(true);
     });
 
-    it('신뢰 Flair도 없고 신뢰 기자 키워드도 포함하지 않으면 거짓(false)을 반환해야 합니다', () => {
+    it('신뢰 기자 키워드를 포함하지 않으면 거짓(false)을 반환해야 합니다', () => {
       const title = 'What do you think about our new home kit?';
-      const flair = 'Discussion';
-      expect(isTrustedPost(title, flair)).toBe(false);
+      expect(isTrustedPost(title)).toBe(false);
     });
 
-    it('Flair는 없지만 제목에 새로 추가된 기자(Kinsella) 키워드가 포함되면 참(true)을 반환해야 합니다', () => {
+    it('제목에 새로 추가된 기자(Kinsella) 키워드가 포함되면 참(true)을 반환해야 합니다', () => {
       const title = 'Kinsella: Arsenal set to announce new signing this week';
-      const flair = '';
-      expect(isTrustedPost(title, flair)).toBe(true);
+      expect(isTrustedPost(title)).toBe(true);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { getFeedConfigs } from '../src/scraper/rss.js';
+import { getFeedConfigs, trustedBylineOf } from '../src/scraper/rss.js';
 
 describe('RSS Feed Config', () => {
   afterEach(() => {
@@ -29,5 +29,23 @@ describe('RSS Feed Config', () => {
 
     const configs = getFeedConfigs();
     expect(configs).toHaveLength(1);
+  });
+});
+
+describe('RSS 바이라인 필터', () => {
+  it('football.london 형식 바이라인에서 신뢰 기자를 찾아 표시용 이름을 반환해야 합니다', () => {
+    expect(trustedBylineOf({ creator: 'football.london@trinitymirror.com (John Cross)' })).toBe('John Cross');
+  });
+
+  it('공동 바이라인에 신뢰 기자가 한 명이라도 있으면 통과해야 합니다', () => {
+    expect(trustedBylineOf({ author: 'Matt Verri, Simon Collings' })).toBe('Simon Collings');
+  });
+
+  it('신뢰 기자가 아닌 바이라인은 통과하지 못해야 합니다', () => {
+    expect(trustedBylineOf({ creator: 'football.london@trinitymirror.com (Tom Canton)' })).toBeUndefined();
+  });
+
+  it('바이라인이 없는 글(BBC 등)은 통과하지 못해야 합니다', () => {
+    expect(trustedBylineOf({})).toBeUndefined();
   });
 });
