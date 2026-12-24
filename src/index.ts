@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { sendDiscordNotification } from './discord.js';
 import { fetchBlueskyNews } from './scraper/bluesky.js';
-import { fetchRssNews } from './scraper/rss.js';
+import { fetchTelegramNews } from './scraper/telegram.js';
 
 // .env 로드
 dotenv.config();
@@ -81,11 +81,11 @@ async function main() {
   const processedEntries = loadProcessedEntries();
   const processedSet = new Set(processedEntries.map((e) => e.url));
 
-  // 2. Bluesky 및 RSS 병렬 수집
-  console.log('데이터 수집 중 (Bluesky & RSS)...');
+  // 2. Bluesky 및 Telegram 병렬 수집
+  console.log('데이터 수집 중 (Bluesky & Telegram)...');
   const results = await Promise.all([
     fetchBlueskyNews(),
-    fetchRssNews()
+    fetchTelegramNews()
   ]);
 
   // 2-1. 실패한 소스는 Actions 화면에 경고로 드러냄 (실패를 삼키면 실행이 늘 success 로 보임)

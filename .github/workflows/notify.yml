@@ -49,7 +49,6 @@ jobs:
       - name: Run Notifier Script
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          RSS_FEEDS: ${{ secrets.RSS_FEEDS }}
         run: pnpm start
 
       - name: Save state to state branch

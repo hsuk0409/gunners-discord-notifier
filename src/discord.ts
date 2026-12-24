@@ -1,14 +1,8 @@
 import axios from 'axios';
 import { NewsItem } from './types.js';
 import { translateToKorean } from './translator.js';
-import { TIER1_KEYWORDS, TIER2_KEYWORDS } from './trustedSources.js';
 
-// 아스날 관련 컬러 데시멀 값
-const COLORS = {
-  ARSENAL_RED: 15663367, // #EF0107
-  GOLD: 14926440,        // #E3C268
-  GRAY: 8359053,         // #7F8C8D
-};
+const ARSENAL_RED = 15663367; // #EF0107
 
 // GitHub Pages로 배포된 카카오톡 공유 랜딩 페이지 (Web Share API, 로그인 불필요)
 const KAKAO_SHARE_PAGE_URL = 'https://hsuk0409.github.io/gunners-discord-notifier/share.html';
@@ -37,31 +31,12 @@ export function buildKakaoShareUrl(title: string, url: string): string | undefin
 }
 
 /**
- * 기자의 공신력에 따라 Embed 카드의 색상을 결정합니다.
- */
-function getEmbedColor(author: string): number {
-  const normalizedAuthor = author.toLowerCase();
-
-  if (TIER1_KEYWORDS.some(name => normalizedAuthor.includes(name))) {
-    return COLORS.ARSENAL_RED;
-  }
-
-  if (TIER2_KEYWORDS.some(name => normalizedAuthor.includes(name))) {
-    return COLORS.GOLD;
-  }
-
-  return COLORS.GRAY;
-}
-
-/**
  * 단일 뉴스 아이템을 Discord Webhook을 통해 Embed 카드로 전송합니다.
  */
 export async function sendDiscordNotification(webhookUrl: string, item: NewsItem): Promise<void> {
   if (!webhookUrl) {
     throw new Error('Discord Webhook URL이 제공되지 않았습니다.');
   }
-
-  const color = getEmbedColor(item.author);
 
   const [translatedTitle, translatedExcerpt] = await Promise.all([
     translateToKorean(item.title),
@@ -71,7 +46,7 @@ export async function sendDiscordNotification(webhookUrl: string, item: NewsItem
   const embed = {
     title: translatedTitle,
     url: item.url,
-    color: color,
+    color: ARSENAL_RED,
     author: {
       name: item.author || 'Arsenal News',
     },

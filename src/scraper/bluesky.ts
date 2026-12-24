@@ -1,20 +1,16 @@
 import axios from 'axios';
 import { FetchResult, NewsItem } from '../types.js';
+import { MAX_AGE_MS, mentionsArsenal } from '../arsenal.js';
 
 const API = 'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed';
 
-/** 계정을 처음 추가했을 때 지난 글이 한꺼번에 나가지 않도록 최근 글만 봅니다. */
-const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
-
 /**
- * 기자 본인의 Bluesky 계정. author 는 trustedSources.ts 의 표시용 이름과 같아야 임베드 색상이 맞습니다.
- * Romano·Solhekol·Wheatley 는 계정이 멈춰 있어 넣지 않았습니다 (2026-12-24 확인).
+ * 1티어 기자 본인의 Bluesky 계정. Romano 는 계정이 멈춰 있어 telegram.ts 에서 받습니다.
  */
 export const BLUESKY_ACCOUNTS = [
   { handle: 'david-ornstein.bsky.social', author: 'David Ornstein' },
   { handle: 'gunnerblog.bsky.social', author: 'James McNicholas' },
   { handle: 'amylawrence.bsky.social', author: 'Amy Lawrence' },
-  { handle: 'srcollings.bsky.social', author: 'Simon Collings' },
 ];
 
 /** 기사로 인정하는 매체. 팟캐스트·영상 링크를 거르기 위해 허용 목록으로 둡니다. */
@@ -62,7 +58,7 @@ export function toNewsItem(entry: BlueskyFeedEntry, author: string, now = Date.n
   if (!isArticleUrl(url)) return undefined;
 
   // 링크 설명문은 다른 구단 기사에서도 아스날을 스치듯 언급하므로 보지 않습니다
-  if (!/arsenal|#afc\b|gunners/i.test(`${text} ${card.title ?? ''} ${url.pathname}`)) return undefined;
+  if (!mentionsArsenal(`${text} ${card.title ?? ''} ${url.pathname}`)) return undefined;
 
   // 공유용 추적 파라미터만 다른 같은 기사가 두 번 나가지 않도록 정리
   url.search = '';

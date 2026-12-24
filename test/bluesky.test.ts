@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BLUESKY_ACCOUNTS, BlueskyFeedEntry, toNewsItem } from '../src/scraper/bluesky.js';
-import { findTrustedJournalist } from '../src/trustedSources.js';
+import { BlueskyFeedEntry, toNewsItem } from '../src/scraper/bluesky.js';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 const entry = (text: string, uri?: string, over: { createdAt?: string; title?: string; reason?: unknown } = {}): BlueskyFeedEntry => ({
@@ -37,8 +36,4 @@ describe('toNewsItem', () => {
   ])('%s은 제외해야 합니다', (_name, e) => {
     expect(toNewsItem(e, 'A', NOW)).toBeUndefined();
   });
-});
-
-it('Bluesky 계정의 기자 이름은 모두 신뢰 기자 목록의 표시용 이름이어야 합니다', () => {
-  for (const { author } of BLUESKY_ACCOUNTS) expect(findTrustedJournalist(author)).toBe(author);
 });
