@@ -19,7 +19,7 @@ gunners-discord-notifier/
 │   └── 2026-06-20-implementation-plan.md # 마일스톤 및 구현 계획서
 ├── src/
 │   ├── scraper/
-│   │   ├── reddit.ts          # Reddit r/Gunners API 수집 파트
+│   │   ├── bluesky.ts         # 신뢰 기자 본인의 Bluesky 글에서 기사 링크 수집
 │   │   └── rss.ts             # 트위터/뉴스 RSS 피드 수집 파트
 │   ├── discord.ts             # Discord Webhook 알림 전송 모듈
 │   ├── types.ts               # 공통 타입 선언
@@ -50,4 +50,4 @@ gunners-discord-notifier/
 * **Runtime**: Node.js (v18+ LTS)
 * **Language**: TypeScript
 * **State Management**: 데이터베이스 호스팅 비용을 절감하기 위해, 이미 전송 완료한 포스트의 URL 목록을 `data/last_processed_ids.json` 파일에 저장합니다. 파일 크기가 무한히 커지는 것을 방지하기 위해 최근 100~200개의 URL만 유지하는 슬라이딩 윈도우 방식으로 최적화합니다.
-* **API Limits / Avoidance**: Reddit API 호출 시 에러 처리를 꼼꼼하게 처리하여, 레이트 리밋(Rate Limit) 도달 시 동작이 자연스럽게 우회되도록 설계합니다.
+* **API Limits / Avoidance**: 외부 수집원(Bluesky·RSS) 호출 시 에러 처리를 꼼꼼하게 처리하여, 레이트 리밋(Rate Limit) 도달 시 동작이 자연스럽게 우회되도록 설계합니다.

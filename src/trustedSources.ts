@@ -1,5 +1,5 @@
 /**
- * 아스날 관련 공신력 있는 기자 목록 (reddit.ts, rss.ts, discord.ts 공용).
+ * 아스날 관련 공신력 있는 기자 목록 (rss.ts, discord.ts 공용. Bluesky 계정은 scraper/bluesky.ts 에 있음).
  *
  * 매체 이름(The Athletic, BBC Sport 등)은 넣지 않습니다. 매체 단위로 통과시키면 같은 매체의
  * 일반 기사(평점, 라이브, 영상)까지 전부 나가므로, 기자 이름이 확인된 글만 보냅니다.

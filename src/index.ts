@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { sendDiscordNotification } from './discord.js';
-import { fetchRedditNews } from './scraper/reddit.js';
+import { fetchBlueskyNews } from './scraper/bluesky.js';
 import { fetchRssNews } from './scraper/rss.js';
 
 // .env 로드
@@ -81,10 +81,10 @@ async function main() {
   const processedEntries = loadProcessedEntries();
   const processedSet = new Set(processedEntries.map((e) => e.url));
 
-  // 2. Reddit 및 RSS 병렬 수집
-  console.log('데이터 수집 중 (Reddit & RSS)...');
+  // 2. Bluesky 및 RSS 병렬 수집
+  console.log('데이터 수집 중 (Bluesky & RSS)...');
   const results = await Promise.all([
-    fetchRedditNews(),
+    fetchBlueskyNews(),
     fetchRssNews()
   ]);
 
@@ -128,7 +128,10 @@ async function main() {
       sentCount++;
       // 디스코드 API 레이트 리밋 우회를 위해 짧은 딜레이 추가 (0.5초)
       await new Promise(resolve => setTimeout(resolve, 500));
-    } catch (err) {
+    } catch (err: any) {
+      // 전송 실패도 경고로 드러냄 (삼키면 같은 기사가 매번 실패해도 실행은 success 로 보임)
+      const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
+      console.log(`::warning title=전송 실패::${item.url} ${detail}`);
       // 메시지 전송 실패 시, 다음 실행 때 재시도할 수 있도록 상태에서 제거
       processedSet.delete(item.url);
       const index = newEntries.findIndex((e) => e.url === item.url);
